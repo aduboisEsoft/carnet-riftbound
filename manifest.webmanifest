@@ -1,0 +1,17 @@
+{
+  "name": "Carnet Riftbound",
+  "short_name": "Carnet RB",
+  "description": "Journal de parties Riftbound, statistiques par matchup, compétence du moment, probabilités de pioche et checklists.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#11131d",
+  "theme_color": "#0d7480",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

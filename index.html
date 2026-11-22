@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carnet Riftbound</title>
+<meta name="description" content="Journal de parties Riftbound, statistiques par matchup, compétence du moment, probabilités de pioche et checklists.">
+<meta name="theme-color" content="#0d7480">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carnet RB">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Carnet Riftbound</h1>
+      <p class="sub">Journal de parties, statistiques par matchup, compétence du moment, calcul de pioche et checklists.</p>
+    </div>
+    <button class="status" id="status" type="button" title="Synchroniser maintenant"><span class="dot" id="dot"></span><span id="statusText">Données sur cet appareil</span></button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Outils">
+    <button role="tab" id="tab-journal" data-view="journal" aria-selected="true">Journal</button>
+    <button role="tab" id="tab-stats" data-view="stats" aria-selected="false">Statistiques</button>
+    <button role="tab" id="tab-focus" data-view="focus" aria-selected="false">Compétence &amp; leçons</button>
+    <button role="tab" id="tab-proba" data-view="proba" aria-selected="false">Probabilités</button>
+    <button role="tab" id="tab-checklists" data-view="checklists" aria-selected="false">Checklists</button>
+    <button role="tab" id="tab-reglages" data-view="reglages" aria-selected="false">Réglages</button>
+  </nav>
+
+  <!-- JOURNAL -->
+  <section class="panel" id="view-journal" role="tabpanel">
+    <div class="cols">
+      <form class="box stack" id="gameForm" autocomplete="off">
+        <h2 id="g-title">Nouvelle partie</h2>
+        <div class="row2">
+          <label>Date<input type="date" id="g-date" required></label>
+          <label>Contexte
+            <select id="g-context">
+              <option>Entraînement</option><option>En ligne</option><option>Boutique</option><option>Tournoi</option>
+            </select>
+          </label>
+        </div>
+        <label>Mon deck<input id="g-deck" list="decks" placeholder="Kha'Zix" required></label>
+        <label>Légende adverse<input id="g-opp" list="legends" placeholder="Jinx" required></label>
+        <div class="row2">
+          <div class="stack tight"><span class="hint strong">Résultat</span>
+            <div class="seg">
+              <label><input type="radio" name="g-res" id="g-res-v" value="V" checked><span>Victoire</span></label>
+              <label><input type="radio" name="g-res" id="g-res-d" value="D"><span>Défaite</span></label>
+            </div>
+          </div>
+          <div class="stack tight"><span class="hint strong">J'ai joué</span>
+            <div class="seg">
+              <label><input type="radio" name="g-order" id="g-order-1" value="1er" checked><span>1er</span></label>
+              <label><input type="radio" name="g-order" id="g-order-2" value="2e"><span>2e</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="row2">
+          <label>Score (moi–adv.)<input id="g-score" placeholder="8–5"></label>
+          <label>Tour décisif<input type="number" id="g-turn" min="1" max="30" placeholder="5"></label>
+        </div>
+        <label>Cause de la défaite
+          <select id="g-cause">
+            <option value="">—</option>
+            <option>Erreur de jeu</option><option>Mulligan</option><option>Règle mal connue</option>
+            <option>Pioche</option><option>Matchup défavorable</option><option>Construction du deck</option>
+          </select>
+        </label>
+        <label>Cartes mortes en main<input id="g-dead" placeholder="Existential Dread, Stare Down"></label>
+        <label>Leçon / ce que je referais autrement<textarea id="g-note" placeholder="Tour 5 : j'aurais dû garder Isolate pour son champion."></textarea></label>
+        <div class="actions">
+          <button class="btn" type="submit" id="g-submit">Enregistrer la partie</button>
+          <button class="btn ghost" type="button" id="g-cancel" hidden>Annuler la modification</button>
+        </div>
+        <p class="msg" id="g-msg" aria-live="polite"></p>
+        <p class="hint">Règle d'honnêteté : « Pioche » seulement si aucune ligne de jeu ne gagnait.</p>
+      </form>
+
+      <div class="box">
+        <div class="toolbar">
+          <h2>Historique</h2>
+          <select id="f-deck" aria-label="Filtrer par deck"><option value="">Tous les decks</option></select>
+        </div>
+        <div class="games" id="gamesList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="panel" id="view-stats" role="tabpanel" hidden>
+    <div class="toolbar flat">
+      <h2>Où j'en suis</h2>
+      <select id="s-deck" aria-label="Deck analysé"><option value="">Tous les decks</option></select>
+    </div>
+    <div class="kpis">
+      <div class="box kpi"><div class="v num" id="k-games">0</div><div class="l">parties</div></div>
+      <div class="box kpi"><div class="v num" id="k-wr">–</div><div class="l">taux de victoire</div></div>
+      <div class="box kpi"><div class="v num" id="k-last">–</div><div class="l">sur les 20 dernières</div></div>
+      <div class="box kpi"><div class="v num" id="k-order">–</div><div class="l">1er / 2e joueur</div></div>
+    </div>
+    <div class="box">
+      <h3>Séquence récente</h3>
+      <p class="hint gapb">De la plus ancienne à la plus récente, 30 dernières parties.</p>
+      <div class="streak" id="streak"></div>
+    </div>
+    <div class="grid2">
+      <div class="box">
+        <h3>Par matchup</h3>
+        <p class="hint gapb">Sous 5 parties, un pourcentage ne dit pas grand-chose.</p>
+        <div class="scroll"><table><thead><tr><th>Adversaire</th><th class="r">Parties</th><th class="r">V–D</th><th class="r">%</th><th></th></tr></thead><tbody id="t-matchups"></tbody></table></div>
+      </div>
+      <div class="box">
+        <h3>Pourquoi je perds</h3>
+        <p class="hint gapb">La cause la plus fréquente est ta prochaine compétence à travailler.</p>
+        <div class="scroll"><table><tbody id="t-causes"></tbody></table></div>
+        <h3 class="gapt">Cartes mortes les plus citées</h3>
+        <div class="scroll"><table><tbody id="t-dead"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOCUS -->
+  <section class="panel" id="view-focus" role="tabpanel" hidden>
+    <div class="grid2">
+      <div class="box stack">
+        <h2>Compétence du moment</h2>
+        <div class="focusnow">
+          <div class="skill" id="focusSkill">Aucune choisie</div>
+          <p class="muted" id="focusMeta">Choisis une seule compétence et garde-la 1 à 2 semaines.</p>
+        </div>
+        <p class="hint">Suggestions :</p>
+        <div class="skills" id="skillSugg"></div>
+        <form class="stack" id="focusForm">
+          <label>Compétence<input id="fo-skill" placeholder="Mulligans" required></label>
+          <label>Objectif mesurable<input id="fo-goal" placeholder="Noter mon raisonnement de mulligan sur 15 parties"></label>
+          <button class="btn" type="submit">Définir comme compétence du moment</button>
+          <p class="msg" id="fo-msg" aria-live="polite"></p>
+        </form>
+      </div>
+      <div class="box stack">
+        <h2>Mes règles de jeu</h2>
+        <p class="hint">Chaque erreur corrigée devient une règle explicite. Relis-les avant un tournoi.</p>
+        <form class="stack" id="lessonForm">
+          <label>Nouvelle règle<input id="le-text" placeholder="Contre Fury, je garde toujours une réponse à 2 de coût" required></label>
+          <label>Contexte (facultatif)<input id="le-tag" list="legends" placeholder="Matchup, phase de jeu…"></label>
+          <button class="btn" type="submit">Ajouter la règle</button>
+          <p class="msg" id="le-msg" aria-live="polite"></p>
+        </form>
+        <div class="lessons" id="lessonsList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROBA -->
+  <section class="panel" id="view-proba" role="tabpanel" hidden>
+    <div class="cols">
+      <form class="box stack" id="probForm">
+        <h2>Ai-je ma carte à temps ?</h2>
+        <p class="hint">Loi hypergéométrique : probabilité d'avoir vu au moins N exemplaires d'une carte à un tour donné.</p>
+        <div class="row2">
+          <label>Taille du deck<input type="number" id="p-deck" value="40" min="1" max="100"></label>
+          <label>Exemplaires dans le deck<input type="number" id="p-copies" value="3" min="0" max="40"></label>
+        </div>
+        <div class="row2">
+          <label>Main de départ<input type="number" id="p-hand" value="4" min="0" max="20"></label>
+          <label>Pioche par tour<input type="number" id="p-draw" value="1" min="0" max="5"></label>
+        </div>
+        <label class="inline"><input type="checkbox" id="p-t1" checked> Je pioche dès mon tour 1</label>
+        <label>Cartes « cherchées » en plus (mulligan, effets)<input type="number" id="p-extra" value="0" min="0" max="20"></label>
+        <p class="hint">Vérifie la taille de la main de départ et la règle de pioche du premier joueur dans les règles officielles, puis ajuste.</p>
+        <h3>Repères pour 40 cartes</h3>
+        <p class="hint">3 exemplaires : environ 30 % en main de départ (4 cartes), 50 % vers le tour 3, 70 % vers le tour 6. Une carte à 1 exemplaire n'est jamais un plan de jeu.</p>
+      </form>
+      <div class="box">
+        <h2 id="p-title">Probabilités par tour</h2>
+        <div class="scroll gapt"><table class="probtable"><thead><tr><th>Tour</th><th class="r">Cartes vues</th><th class="r">≥ 1</th><th class="r">≥ 2</th><th class="r">≥ 3</th></tr></thead><tbody id="p-body"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHECKLISTS -->
+  <section class="panel" id="view-checklists" role="tabpanel" hidden>
+    <div class="checks" id="checks"></div>
+    <div class="box">
+      <h2>La boucle de progression</h2>
+      <ol class="ol">
+        <li><b>Objectif</b> : une seule compétence (onglet Compétence).</li>
+        <li><b>Pratique</b> : des parties centrées sur ce point, notées dans le Journal.</li>
+        <li><b>Analyse</b> : la checklist « Après chaque partie » et l'onglet Statistiques.</li>
+        <li><b>Correction</b> : une règle explicite ajoutée à « Mes règles de jeu ».</li>
+      </ol>
+      <p class="hint gapt">Les cases cochées restent sur cet appareil. <button class="btn ghost small" type="button" id="resetChecks">Tout décocher</button></p>
+    </div>
+  </section>
+
+  <!-- REGLAGES -->
+  <section class="panel" id="view-reglages" role="tabpanel" hidden>
+    <div class="grid2">
+      <div class="box stack">
+        <h2>Synchronisation entre appareils</h2>
+        <p class="hint">Tes données sont rangées dans un Gist GitHub privé, que ton téléphone et ton PC lisent et mettent à jour. Sans synchro, elles restent seulement sur cet appareil.</p>
+        <ol class="ol small">
+          <li>Sur GitHub : <b>Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)</b>.</li>
+          <li>Coche uniquement le droit <b>gist</b>, choisis une expiration, puis génère le jeton.</li>
+          <li>Colle-le ci-dessous, sur chaque appareil. Le premier appareil crée le Gist, les autres le retrouvent tout seuls.</li>
+        </ol>
+        <form class="stack" id="syncForm" autocomplete="off">
+          <label>Jeton GitHub (droit gist)<input type="password" id="sy-token" placeholder="ghp_…" spellcheck="false"></label>
+          <div class="actions">
+            <button class="btn" type="submit">Activer la synchro</button>
+            <button class="btn ghost" type="button" id="sy-off">Désactiver sur cet appareil</button>
+          </div>
+          <p class="msg" id="sy-msg" aria-live="polite"></p>
+          <p class="hint" id="sy-info"></p>
+        </form>
+      </div>
+      <div class="box stack">
+        <h2>Sauvegarde</h2>
+        <p class="hint">Exporte tes parties pour les ouvrir dans Excel, ou garde une copie complète de ton carnet.</p>
+        <div class="actions">
+          <button class="btn ghost" type="button" id="ex-csv">Exporter les parties (CSV)</button>
+          <button class="btn ghost" type="button" id="ex-json">Exporter le carnet (JSON)</button>
+        </div>
+        <label>Importer un carnet (JSON)<input type="file" id="im-json" accept="application/json,.json"></label>
+        <p class="msg" id="im-msg" aria-live="polite"></p>
+        <p class="hint">L'import fusionne avec les données existantes : rien n'est écrasé, les entrées les plus récentes gagnent.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<datalist id="decks"></datalist>
+<datalist id="legends"></datalist>
+<script src="app.js"></script>
+</body>
+</html>
