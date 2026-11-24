@@ -11,9 +11,14 @@ Petite application web installable (PWA) pour progresser à Riftbound :
 ## Données et synchro
 
 Les données sont stockées dans le navigateur (`localStorage`). La synchro entre appareils est optionnelle :
-un jeton GitHub *classic* avec le seul droit `gist`, saisi dans l'onglet Réglages de chaque appareil.
-L'application crée (ou retrouve) un Gist privé contenant `carnet-riftbound.json` et fusionne les données
-entrée par entrée (la modification la plus récente gagne, les suppressions sont conservées comme marqueurs).
+connexion par e-mail (lien ou code, sans mot de passe) à un compte [Supabase](https://supabase.com).
+
+- Schéma : [`supabase/schema.sql`](supabase/schema.sql), à exécuter dans le SQL Editor du projet.
+  Une ligne par entrée (`entries`), protégée par RLS : chaque utilisateur ne voit que ses lignes.
+- Fusion entrée par entrée : la modification la plus récente gagne (`updated_at` côté client),
+  les suppressions sont conservées comme marqueurs. La fonction `push_entries` n'écrase jamais une version plus récente.
+- Synchro incrémentale sur `synced_at` (horodatage serveur), envoi des seules entrées modifiées localement.
+- La clé `sb_publishable_…` dans `app.js` est publique par conception ; la sécurité repose sur les règles RLS.
 
 ## Lancer en local
 

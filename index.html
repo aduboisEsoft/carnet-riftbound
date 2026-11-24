@@ -205,22 +205,30 @@
   <section class="panel" id="view-reglages" role="tabpanel" hidden>
     <div class="grid2">
       <div class="box stack">
-        <h2>Synchronisation entre appareils</h2>
-        <p class="hint">Tes données sont rangées dans un Gist GitHub privé, que ton téléphone et ton PC lisent et mettent à jour. Sans synchro, elles restent seulement sur cet appareil.</p>
-        <ol class="ol small">
-          <li>Sur GitHub : <b>Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)</b>.</li>
-          <li>Coche uniquement le droit <b>gist</b>, choisis une expiration, puis génère le jeton.</li>
-          <li>Colle-le ci-dessous, sur chaque appareil. Le premier appareil crée le Gist, les autres le retrouvent tout seuls.</li>
-        </ol>
-        <form class="stack" id="syncForm" autocomplete="off">
-          <label>Jeton GitHub (droit gist)<input type="password" id="sy-token" placeholder="ghp_…" spellcheck="false"></label>
+        <h2>Compte et synchronisation</h2>
+        <p class="hint">Connecte-toi avec ton adresse e-mail sur chaque appareil : ton carnet se synchronise tout seul entre ton téléphone et ton PC. Pas de mot de passe : tu reçois un lien de connexion par e-mail.</p>
+        <div class="stack" id="au-out">
+          <form class="stack" id="au-emailForm">
+            <label>Adresse e-mail<input type="email" id="au-email" autocomplete="email" required spellcheck="false"></label>
+            <div class="actions"><button class="btn" type="submit" id="au-send">Recevoir le lien de connexion</button></div>
+          </form>
+          <form class="stack" id="au-codeForm" autocomplete="off" hidden>
+            <label>Ou code reçu par e-mail<input id="au-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required></label>
+            <div class="actions">
+              <button class="btn" type="submit">Se connecter</button>
+              <button class="btn ghost" type="button" id="au-back">Changer d'adresse</button>
+            </div>
+          </form>
+        </div>
+        <div class="stack" id="au-in" hidden>
+          <p>Connecté : <b id="au-who"></b></p>
           <div class="actions">
-            <button class="btn" type="submit">Activer la synchro</button>
-            <button class="btn ghost" type="button" id="sy-off">Désactiver sur cet appareil</button>
+            <button class="btn" type="button" id="au-sync">Synchroniser maintenant</button>
+            <button class="btn ghost" type="button" id="au-logout">Se déconnecter</button>
           </div>
-          <p class="msg" id="sy-msg" aria-live="polite"></p>
-          <p class="hint" id="sy-info"></p>
-        </form>
+        </div>
+        <p class="msg" id="au-msg" aria-live="polite"></p>
+        <p class="hint" id="au-info"></p>
       </div>
       <div class="box stack">
         <h2>Sauvegarde</h2>
@@ -239,6 +247,7 @@
 
 <datalist id="decks"></datalist>
 <datalist id="legends"></datalist>
-<script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Carnet Riftbound — données locales (localStorage) + synchro optionnelle dans un Gist GitHub privé. */
+/* Carnet Riftbound — données locales (localStorage) + synchro optionnelle par compte Supabase. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -16,8 +16,7 @@
   const LEGENDS = ["Jinx", "Darius", "Ahri", "Lee Sin", "Yasuo", "Leona", "Teemo", "Viktor", "Miss Fortune", "Sett", "Annie", "Master Yi", "Lux", "Garen", "Volibear", "Kai'Sa", "Vi", "Vex", "Diana", "Kha'Zix", "Poppy", "Rengar", "Ivern", "Jhin", "Pyke", "Lillia", "LeBlanc"];
 
   /* ================= données ================= */
-  const DATA_KEY = "carnet-rb-data", SYNC_KEY = "carnet-rb-sync", CHECKS_KEY = "carnet-rb-checks", DECK_KEY = "carnet-rb-lastdeck";
-  const FILE = "carnet-riftbound.json";
+  const DATA_KEY = "carnet-rb-data", CHECKS_KEY = "carnet-rb-checks", DECK_KEY = "carnet-rb-lastdeck";
   const empty = () => ({ version: 1, games: {}, lessons: {}, focus: null });
   let data = Object.assign(empty(), ls.get(DATA_KEY, {}));
 
@@ -26,8 +25,8 @@
   const lessonsSorted = () => alive("lessons").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   function commit() { ls.set(DATA_KEY, data); renderAll(); scheduleSync(); }
-  function put(coll, rec) { rec.updatedAt = Date.now(); data[coll][rec.id] = rec; commit(); }
-  function remove(coll, id) { data[coll][id] = { id, deleted: true, updatedAt: Date.now() }; commit(); }
+  function put(coll, rec) { rec.updatedAt = Date.now(); data[coll][rec.id] = rec; markDirty(coll, rec.id); commit(); }
+  function remove(coll, id) { data[coll][id] = { id, deleted: true, updatedAt: Date.now() }; markDirty(coll, id); commit(); }
 
   function merge(a, b) {
     const out = empty();
@@ -47,93 +46,137 @@
     return JSON.stringify({ version: 1, games: sortObj(d.games), lessons: sortObj(d.lessons), focus: d.focus || null });
   }
 
-  /* ================= synchro Gist ================= */
-  let sync = ls.get(SYNC_KEY, null); // { token, gistId }
+  /* ================= compte et synchro Supabase ================= */
+  const SB_URL = "https://urvebfhiexvaivutnkht.supabase.co";
+  const SB_KEY = "sb_publishable_krNKqKDe7GAorgRxfUoHjw_Gwjm0QI3"; // clé publique : faite pour être dans le navigateur, la sécurité vient des règles RLS
+  const CLOUD_KEY = "carnet-rb-cloud"; // { userId, lastSeen, dirty: { "games:<id>": true } }
+  const sb = window.supabase && SB_KEY.indexOf("__") !== 0
+    ? window.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: "implicit", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+    : null;
+  let session = null, cloud = ls.get(CLOUD_KEY, null);
   let syncing = false, again = false, timer = null;
+  try { localStorage.removeItem("carnet-rb-sync"); } catch (e) {} // ancienne synchro par Gist
+
+  const entryOf = (key) => { const p = key.indexOf(":"), kind = key.slice(0, p), id = key.slice(p + 1); return { kind, id, rec: kind === "focus" ? data.focus : data[kind] && data[kind][id] }; };
+  function markDirty(kind, id) { if (!cloud) return; cloud.dirty[kind + ":" + id] = true; ls.set(CLOUD_KEY, cloud); }
+  function markAllDirty() {
+    if (!cloud) return;
+    ["games", "lessons"].forEach((c) => Object.keys(data[c]).forEach((id) => { cloud.dirty[c + ":" + id] = true; }));
+    if (data.focus) cloud.dirty["focus:focus"] = true;
+    ls.set(CLOUD_KEY, cloud);
+  }
 
   function setStatus(kind, text) { $("dot").className = "dot " + (kind || ""); $("statusText").textContent = text; }
-  function idleStatus() { if (!sync) setStatus("", "Données sur cet appareil"); }
+  function idleStatus() { if (!session) setStatus("", sb ? "Données sur cet appareil" : "Données sur cet appareil (synchro indisponible)"); }
+  const isoMinus = (iso, ms) => new Date(Date.parse(String(iso).replace(/(\.\d{3})\d+/, "$1")) - ms).toISOString();
 
-  async function gh(path, opts = {}) {
-    const r = await fetch("https://api.github.com" + path, Object.assign({}, opts, {
-      headers: Object.assign({ Accept: "application/vnd.github+json", Authorization: "Bearer " + sync.token, "X-GitHub-Api-Version": "2022-11-28" },
-        opts.body ? { "Content-Type": "application/json" } : {})
-    }));
-    if (!r.ok) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
-    return r.json();
-  }
-  async function readGist(id) {
-    const g = await gh("/gists/" + id);
-    const f = g.files && g.files[FILE];
-    if (!f) { const e = new Error("fichier absent"); e.status = 404; throw e; }
-    const text = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
-    try { return Object.assign(empty(), JSON.parse(text || "{}")); } catch (e) { return empty(); }
-  }
-  async function findOrCreateGist() {
-    for (let page = 1; page <= 5; page++) {
-      const list = await gh("/gists?per_page=100&page=" + page);
-      const hit = list.find((g) => g.files && g.files[FILE]);
-      if (hit) return hit.id;
-      if (list.length < 100) break;
+  async function pull(c) {
+    // Lignes modifiées sur le serveur depuis la dernière synchro (avec une marge d'une minute, sans risque : la fusion est idempotente).
+    const since = c.lastSeen ? isoMinus(c.lastSeen, 60000) : null, rows = [];
+    for (let from = 0; ; from += 1000) {
+      let q = sb.from("entries").select("kind,id,data,synced_at").order("synced_at", { ascending: true }).range(from, from + 999);
+      if (since) q = q.gt("synced_at", since);
+      const { data: page, error } = await q;
+      if (error) throw error;
+      rows.push(...page);
+      if (page.length < 1000) break;
     }
-    const g = await gh("/gists", { method: "POST", body: JSON.stringify({ description: "Carnet Riftbound — données de l'application", public: false, files: { [FILE]: { content: canon(data) } } }) });
-    return g.id;
+    return rows;
   }
 
   async function syncNow() {
-    if (!sync) { idleStatus(); return; }
+    if (!sb || !session || !cloud) { idleStatus(); return; }
     if (syncing) { again = true; return; }
     if (!navigator.onLine) { setStatus("err", "Hors ligne — synchro au retour du réseau"); return; }
+    const c = cloud;
     syncing = true; setStatus("busy", "Synchronisation…");
     try {
-      if (!sync.gistId) { sync.gistId = await findOrCreateGist(); ls.set(SYNC_KEY, sync); }
-      let remote;
-      try { remote = await readGist(sync.gistId); }
-      catch (e) { if (e.status === 404) { sync.gistId = await findOrCreateGist(); ls.set(SYNC_KEY, sync); remote = await readGist(sync.gistId); } else throw e; }
+      // 1. Recevoir et fusionner (l'entrée la plus récente gagne, les suppressions sont des marqueurs).
+      const rows = await pull(c);
+      const remote = empty(); let seen = c.lastSeen;
+      rows.forEach((r) => {
+        if (r.kind === "focus") remote.focus = r.data; else if (remote[r.kind]) remote[r.kind][r.id] = r.data;
+        if (!seen || r.synced_at > seen) seen = r.synced_at;
+      });
       const merged = merge(data, remote);
-      const mc = canon(merged);
-      if (mc !== canon(data)) { data = merged; ls.set(DATA_KEY, data); renderAll(); }
-      if (mc !== canon(remote)) await gh("/gists/" + sync.gistId, { method: "PATCH", body: JSON.stringify({ files: { [FILE]: { content: mc } } }) });
+      if (canon(merged) !== canon(data)) { data = merged; ls.set(DATA_KEY, data); renderAll(); }
+
+      // 2. Envoyer ce qui a changé ici. Le serveur ignore une version plus ancienne que la sienne.
+      const keys = Object.keys(c.dirty);
+      for (let i = 0; i < keys.length; i += 200) {
+        const sent = {};
+        const batch = keys.slice(i, i + 200).map((k) => {
+          const { kind, id, rec } = entryOf(k);
+          if (!rec) return null;
+          sent[k] = rec.updatedAt || 0;
+          return { kind, id, data: rec, updated_at: rec.updatedAt || 0 };
+        }).filter(Boolean);
+        if (batch.length) { const { error } = await sb.rpc("push_entries", { rows: batch }); if (error) throw error; }
+        // On ne retire de la file que les entrées non modifiées pendant l'envoi.
+        keys.slice(i, i + 200).forEach((k) => { const { rec } = entryOf(k); if (!rec || (rec.updatedAt || 0) === sent[k]) delete c.dirty[k]; });
+      }
+      if (cloud === c) { c.lastSeen = seen; ls.set(CLOUD_KEY, c); }
       const t = new Date();
       setStatus("ok", "Synchronisé à " + String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0"));
-      renderSyncInfo();
     } catch (e) {
-      if (e.status === 401) setStatus("err", "Jeton GitHub refusé — vérifie les Réglages");
-      else if (e.status === 403 || e.status === 404) setStatus("err", "Accès au Gist refusé — le jeton doit avoir le droit gist");
-      else setStatus("err", "Synchro impossible pour l'instant, nouvel essai plus tard");
+      setStatus("err", e && (e.status === 401 || e.code === "PGRST301") ? "Session expirée — reconnecte-toi dans les Réglages" : "Synchro impossible pour l'instant, nouvel essai plus tard");
     } finally {
       syncing = false;
       if (again) { again = false; syncNow(); }
     }
   }
-  function scheduleSync() { if (!sync) return; clearTimeout(timer); timer = setTimeout(syncNow, 1500); }
+  function scheduleSync() { if (!session) return; clearTimeout(timer); timer = setTimeout(syncNow, 1500); }
   window.addEventListener("online", syncNow);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
-  $("status").addEventListener("click", () => { if (sync) syncNow(); else { location.hash = "reglages"; show("reglages"); } });
+  $("status").addEventListener("click", () => { if (session) syncNow(); else { location.hash = "reglages"; show("reglages"); } });
 
   function renderSyncInfo() {
-    $("sy-info").textContent = sync
-      ? "Synchro active sur cet appareil" + (sync.gistId ? " · Gist " + sync.gistId.slice(0, 8) + "…" : "") + "."
-      : "Synchro désactivée : les données restent sur cet appareil.";
-    $("sy-off").hidden = !sync;
+    const on = !!session;
+    $("au-out").hidden = on || !sb; $("au-in").hidden = !on;
+    if (on) $("au-who").textContent = session.user.email || "compte connecté";
+    $("au-info").textContent = !sb
+      ? "La synchro n'est pas disponible (connexion au serveur impossible au démarrage). Tes données restent sur cet appareil."
+      : on ? "Ton carnet est enregistré sur ton compte et sur cet appareil." : "Sans compte, ton carnet reste seulement sur cet appareil.";
   }
-  $("syncForm").addEventListener("submit", async (ev) => {
+  if (sb) {
+    sb.auth.onAuthStateChange((event, s) => {
+      session = s;
+      // Hors du rappel : supabase-js déconseille d'appeler ses méthodes depuis onAuthStateChange.
+      setTimeout(() => {
+        if (s && (!cloud || cloud.userId !== s.user.id)) { cloud = { userId: s.user.id, lastSeen: null, dirty: {} }; markAllDirty(); }
+        if (!s && event === "SIGNED_OUT") { cloud = null; try { localStorage.removeItem(CLOUD_KEY); } catch (e) {} }
+        renderSyncInfo();
+        if (s) syncNow(); else idleStatus();
+      }, 0);
+    });
+  }
+  let pendingEmail = "";
+  $("au-emailForm").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const token = $("sy-token").value.trim();
-    if (!token) { setMsg("sy-msg", "Colle d'abord ton jeton GitHub.", true); return; }
-    sync = { token, gistId: null };
-    try {
-      const r = await fetch("https://api.github.com/gists?per_page=1", { headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token } });
-      if (!r.ok) throw Object.assign(new Error(), { status: r.status });
-      ls.set(SYNC_KEY, sync); $("sy-token").value = "";
-      setMsg("sy-msg", "Synchro activée. Fais la même chose sur ton autre appareil.");
-      renderSyncInfo(); syncNow();
-    } catch (e) {
-      sync = ls.get(SYNC_KEY, null);
-      setMsg("sy-msg", e.status === 401 ? "Jeton refusé par GitHub : vérifie qu'il est complet et pas expiré." : e.status ? "GitHub refuse ce jeton (code " + e.status + ") : il lui faut le droit gist." : "Impossible de joindre GitHub : vérifie ta connexion.", true);
-    }
+    const email = $("au-email").value.trim(), btn = $("au-send");
+    if (!email) return;
+    btn.disabled = true;
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
+    btn.disabled = false;
+    if (error) { setMsg("au-msg", error.status === 429 ? "Trop de demandes : attends quelques minutes avant de redemander un code." : "Envoi impossible : " + error.message, true); return; }
+    pendingEmail = email;
+    $("au-emailForm").hidden = true; $("au-codeForm").hidden = false; $("au-code").value = ""; $("au-code").focus();
+    setMsg("au-msg", "E-mail envoyé à " + email + " : ouvre le lien sur cet appareil, ou saisis le code s'il y en a un. Regarde aussi dans les indésirables.");
   });
-  $("sy-off").addEventListener("click", () => { sync = null; try { localStorage.removeItem(SYNC_KEY); } catch (e) {} setMsg("sy-msg", "Synchro désactivée sur cet appareil. Tes données locales sont conservées."); renderSyncInfo(); idleStatus(); });
+  $("au-codeForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const token = $("au-code").value.replace(/\s/g, "");
+    const { error } = await sb.auth.verifyOtp({ email: pendingEmail, token, type: "email" });
+    if (error) { setMsg("au-msg", "Code refusé : il est peut-être expiré ou incomplet. Redemande un code.", true); return; }
+    $("au-codeForm").hidden = true; $("au-emailForm").hidden = false;
+    setMsg("au-msg", "Connecté. Ton carnet se synchronise.");
+  });
+  $("au-back").addEventListener("click", () => { $("au-codeForm").hidden = true; $("au-emailForm").hidden = false; $("au-msg").textContent = ""; });
+  $("au-sync").addEventListener("click", syncNow);
+  $("au-logout").addEventListener("click", async () => {
+    await sb.auth.signOut({ scope: "local" });
+    setMsg("au-msg", "Déconnecté sur cet appareil. Ton carnet local est conservé.");
+  });
 
   /* ================= onglets ================= */
   const views = ["journal", "stats", "focus", "proba", "checklists", "reglages"];
@@ -288,7 +331,7 @@
   $("focusForm").addEventListener("submit", (ev) => {
     ev.preventDefault();
     data.focus = { skill: $("fo-skill").value.trim(), goal: $("fo-goal").value.trim(), since: Date.now(), updatedAt: Date.now() };
-    commit(); $("fo-skill").value = ""; $("fo-goal").value = ""; setMsg("fo-msg", "Compétence du moment mise à jour.");
+    markDirty("focus", "focus"); commit(); $("fo-skill").value = ""; $("fo-goal").value = ""; setMsg("fo-msg", "Compétence du moment mise à jour.");
   });
   function renderLessons() {
     const l = $("lessonsList"); l.textContent = "";
@@ -371,7 +414,7 @@
       const incoming = Object.assign(empty(), JSON.parse(await f.text()));
       if (typeof incoming.games !== "object" || typeof incoming.lessons !== "object") throw new Error();
       const before = alive("games").length;
-      data = merge(data, incoming); commit();
+      data = merge(data, incoming); markAllDirty(); commit();
       setMsg("im-msg", "Import terminé : " + (alive("games").length - before) + " partie(s) ajoutée(s).");
     } catch (e) { setMsg("im-msg", "Ce fichier n'est pas un carnet exporté depuis l'application.", true); }
     ev.target.value = "";
