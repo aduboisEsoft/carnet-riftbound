@@ -150,6 +150,20 @@
       }, 0);
     });
   }
+  // Boutons Google / Discord : affichés seulement si le fournisseur est activé dans Supabase.
+  if (sb) {
+    fetch(SB_URL + "/auth/v1/settings", { headers: { apikey: SB_KEY } }).then((r) => (r.ok ? r.json() : null)).then((s) => {
+      const ext = (s && s.external) || {};
+      let any = false;
+      document.querySelectorAll(".oauth-btn").forEach((b) => { b.hidden = !ext[b.dataset.provider]; if (!b.hidden) any = true; });
+      $("au-oauth").hidden = !any;
+    }).catch(() => {});
+  }
+  document.querySelectorAll(".oauth-btn").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: location.origin + location.pathname } });
+    if (error) { b.disabled = false; setMsg("au-msg", "Connexion impossible : " + error.message, true); }
+  }));
   let pendingEmail = "";
   $("au-emailForm").addEventListener("submit", async (ev) => {
     ev.preventDefault();
