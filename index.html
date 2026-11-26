@@ -253,6 +253,16 @@
             <button class="btn" type="button" id="au-sync">Synchroniser maintenant</button>
             <button class="btn ghost" type="button" id="au-logout">Se déconnecter</button>
           </div>
+          <details class="danger">
+            <summary>Supprimer mon compte</summary>
+            <div class="stack">
+              <p class="hint">Efface définitivement ton compte et tout ton carnet enregistré en ligne, sur tous tes appareils. Impossible à annuler : exporte ton carnet avant si tu veux le garder.</p>
+              <label class="inline"><input type="checkbox" id="del-local" checked> Effacer aussi le carnet de cet appareil</label>
+              <label>Tape SUPPRIMER pour confirmer<input id="del-confirm" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+              <div class="actions"><button class="btn danger" type="button" id="del-go" disabled>Supprimer définitivement</button></div>
+              <p class="msg" id="del-msg" aria-live="polite"></p>
+            </div>
+          </details>
         </div>
         <p class="msg" id="au-msg" aria-live="polite"></p>
         <p class="hint" id="au-info"></p>

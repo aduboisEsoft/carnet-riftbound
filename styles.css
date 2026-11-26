@@ -136,3 +136,9 @@ html.booting #app, html.booting #login { visibility: hidden; }
 .login-logo { width: 96px; height: 96px; margin: 0 auto; border-radius: 22px; box-shadow: 0 8px 30px rgb(0 0 0 / 0.25); }
 .login .actions .btn { flex: 1; }
 .linkbtn { background: none; border: 0; padding: 4px; font: 600 0.95rem var(--f-body); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Suppression du compte */
+details.danger { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+details.danger summary { cursor: pointer; color: var(--loss); font-weight: 600; font-size: 0.9rem; }
+details.danger[open] summary { margin-bottom: 12px; }
+.btn.danger { background: var(--loss); border-color: var(--loss); color: #fff; }

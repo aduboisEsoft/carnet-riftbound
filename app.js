@@ -205,6 +205,19 @@
   });
   $("au-back").addEventListener("click", () => { $("au-codeForm").hidden = true; $("au-emailForm").hidden = false; loginMsg(""); });
   $("au-sync").addEventListener("click", syncNow);
+  $("del-confirm").addEventListener("input", () => { $("del-go").disabled = $("del-confirm").value.trim().toUpperCase() !== "SUPPRIMER"; });
+  $("del-go").addEventListener("click", async () => {
+    const btn = $("del-go"), m = $("del-msg");
+    btn.disabled = true; m.className = "msg"; m.textContent = "Suppression en cours…";
+    const { error } = await sb.rpc("delete_my_account");
+    if (error) { btn.disabled = false; m.className = "msg err"; m.textContent = "Suppression impossible pour l'instant (" + error.message + "). Réessaie plus tard."; return; }
+    clearTimeout(timer);
+    if ($("del-local").checked) { data = empty(); ls.set(DATA_KEY, data); try { localStorage.removeItem(DECK_KEY); } catch (e) {} renderAll(); }
+    cloud = null; try { localStorage.removeItem(CLOUD_KEY); } catch (e) {}
+    $("del-confirm").value = ""; m.textContent = "";
+    await sb.auth.signOut({ scope: "local" }).catch(() => {});
+    loginMsg("Ton compte et ton carnet en ligne ont été supprimés.");
+  });
   $("au-logout").addEventListener("click", async () => {
     await sb.auth.signOut({ scope: "local" });
     loginMsg("Déconnecté. Ton carnet reste sur cet appareil.");

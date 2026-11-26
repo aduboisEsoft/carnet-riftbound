@@ -48,3 +48,22 @@ $$;
 
 revoke all on function public.push_entries(jsonb) from public, anon;
 grant execute on function public.push_entries(jsonb) to authenticated;
+
+-- Suppression du compte par l'utilisateur lui-même : efface le compte, ses connexions et (en cascade) tout son carnet.
+-- security definer : nécessaire pour toucher auth.users, mais ne supprime jamais que l'utilisateur appelant.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'non connecté'; end if;
+  delete from public.entries where user_id = me;
+  delete from auth.users where id = me;
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
