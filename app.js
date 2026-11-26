@@ -176,7 +176,7 @@
     history.replaceState(null, "", location.pathname + location.hash); // le jeton ne reste ni dans la barre d'adresse ni dans l'historique
     sb.auth.verifyOtp({ token_hash, type }).then(({ error }) => {
       linkPending = false;
-      if (error) loginMsg("Ce lien a expiré ou a déjà servi. Redemande un code ci-dessous.", true);
+      if (error) wantLogin = true, loginMsg("Ce lien a expiré ou a déjà servi. Redemande un code ci-dessous.", true);
       route();
     });
   }

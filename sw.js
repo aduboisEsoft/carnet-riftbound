@@ -1,6 +1,6 @@
 /* Service worker : met l'application en cache pour qu'elle s'ouvre hors ligne.
    Les appels à l'API GitHub (synchro) ne passent jamais par le cache. */
-const CACHE = "carnet-rb-v6";
+const CACHE = "carnet-rb-v7";
 const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icons/favicon-64.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/icon-180.png"];
 
