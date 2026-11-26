@@ -1,4 +1,4 @@
-/* Carnet Riftbound — données locales (localStorage) + synchro optionnelle par compte Supabase. */
+/* Rift Recap — données locales (localStorage) + synchro optionnelle par compte Supabase. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -450,9 +450,9 @@
     const cols = [["date", "Date"], ["context", "Contexte"], ["deck", "Mon deck"], ["opponent", "Adversaire"], ["result", "Résultat"], ["order", "Ordre"], ["score", "Score"], ["turn", "Tour décisif"], ["cause", "Cause défaite"], ["dead", "Cartes mortes"], ["note", "Leçon"]];
     const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
     const lines = [cols.map((c) => q(c[1])).join(";")].concat(gamesSorted().map((g) => cols.map((c) => q(g[c[0]])).join(";")));
-    download("carnet-riftbound-" + today() + ".csv", "﻿" + lines.join("\r\n"), "text/csv;charset=utf-8");
+    download("rift-recap-" + today() + ".csv", "﻿" + lines.join("\r\n"), "text/csv;charset=utf-8");
   });
-  $("ex-json").addEventListener("click", () => download("carnet-riftbound-" + today() + ".json", canon(data), "application/json"));
+  $("ex-json").addEventListener("click", () => download("rift-recap-" + today() + ".json", canon(data), "application/json"));
   $("im-json").addEventListener("change", async (ev) => {
     const f = ev.target.files && ev.target.files[0]; if (!f) return;
     try {

@@ -1,6 +1,6 @@
 {
-  "name": "Carnet Riftbound",
-  "short_name": "Carnet RB",
+  "name": "Rift Recap",
+  "short_name": "Rift Recap",
   "description": "Journal de parties Riftbound, statistiques par matchup, compétence du moment, probabilités de pioche et checklists.",
   "lang": "fr",
   "start_url": "./",

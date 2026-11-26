@@ -1,4 +1,4 @@
-/* Carnet Riftbound — barre d'onglets, un panneau par outil, journal en deux colonnes (saisie / historique) */
+/* Rift Recap — barre d'onglets, un panneau par outil, journal en deux colonnes (saisie / historique) */
 :root {
   --bg: #f2f4f8; --surface: #ffffff; --sunk: #e9ecf3; --ink: #1a1e31; --muted: #5a6180; --line: #dbe0ea;
   --accent: #0d7480; --accent-ink: #ffffff; --brass: #a5761f;

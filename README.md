@@ -1,4 +1,4 @@
-# Carnet Riftbound
+# Rift Recap
 
 Petite application web installable (PWA) pour progresser à Riftbound :
 
