@@ -132,9 +132,11 @@
 
   /* ---- écran de connexion ou application ---- */
   const GUEST_KEY = "carnet-rb-guest";
-  let authReady = !sb, wantLogin = false;
+  // Lien de l'e-mail : https://riftrecap.com/?token_hash=…&type=… (lien sur notre domaine, mieux vu des filtres anti-spam).
+  const linkParams = new URLSearchParams(location.search);
+  let authReady = !sb, wantLogin = false, linkPending = !!sb && linkParams.has("token_hash");
   function route() {
-    if (!authReady) return; // on attend de savoir si une session existe, pour ne pas faire clignoter l'écran de connexion
+    if (!authReady || linkPending) return; // on attend de savoir si une session existe, pour ne pas faire clignoter l'écran de connexion
     const login = !!sb && !session && (wantLogin || !ls.get(GUEST_KEY, false));
     $("login").hidden = !login; $("app").hidden = login;
     document.documentElement.classList.remove("booting");
@@ -167,6 +169,15 @@
         renderSyncInfo(); route();
         if (s) syncNow(); else idleStatus();
       }, 0);
+    });
+  }
+  if (linkPending) {
+    const token_hash = linkParams.get("token_hash"), type = linkParams.get("type") || "email";
+    history.replaceState(null, "", location.pathname + location.hash); // le jeton ne reste ni dans la barre d'adresse ni dans l'historique
+    sb.auth.verifyOtp({ token_hash, type }).then(({ error }) => {
+      linkPending = false;
+      if (error) loginMsg("Ce lien a expiré ou a déjà servi. Redemande un code ci-dessous.", true);
+      route();
     });
   }
   // Boutons Google / Discord : affichés seulement si le fournisseur est activé dans Supabase.
