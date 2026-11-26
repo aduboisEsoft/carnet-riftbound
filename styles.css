@@ -122,6 +122,17 @@ td.r, th.r { text-align: right; }
 
 /* Connexion Google / Discord */
 .oauth { display: grid; gap: 8px; }
-.oauth-btn { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--ink); border-color: var(--line); background: var(--bg); }
+.btn.oauth-btn { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--ink); border-color: var(--line); background: var(--bg); }
 .oauth-btn svg { width: 18px; height: 18px; flex: none; }
 .oauth .or { margin-top: 6px; }
+
+/* Écran de connexion */
+html.booting #app, html.booting #login { visibility: hidden; }
+.login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 16px; }
+.login[hidden] { display: none; }
+.login-card { width: 100%; max-width: 400px; display: grid; gap: 20px; text-align: center; }
+.login-card > .box { text-align: left; }
+.login-card .sub { color: var(--muted); margin-top: 6px; }
+.login-logo { width: 96px; height: 96px; margin: 0 auto; border-radius: 22px; box-shadow: 0 8px 30px rgb(0 0 0 / 0.25); }
+.login .actions .btn { flex: 1; }
+.linkbtn { background: none; border: 0; padding: 4px; font: 600 0.95rem var(--f-body); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

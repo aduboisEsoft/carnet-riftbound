@@ -130,13 +130,30 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
   $("status").addEventListener("click", () => { if (session) syncNow(); else { location.hash = "reglages"; show("reglages"); } });
 
+  /* ---- écran de connexion ou application ---- */
+  const GUEST_KEY = "carnet-rb-guest";
+  let authReady = !sb, wantLogin = false;
+  function route() {
+    if (!authReady) return; // on attend de savoir si une session existe, pour ne pas faire clignoter l'écran de connexion
+    const login = !!sb && !session && (wantLogin || !ls.get(GUEST_KEY, false));
+    $("login").hidden = !login; $("app").hidden = login;
+    document.documentElement.classList.remove("booting");
+    if (login) window.scrollTo(0, 0);
+  }
+  function loginMsg(text, err) { const m = $("lg-msg"); m.textContent = text; m.className = "msg" + (err ? " err" : ""); }
+  $("lg-guest").addEventListener("click", () => { ls.set(GUEST_KEY, true); wantLogin = false; loginMsg(""); route(); });
+  $("au-open-login").addEventListener("click", () => { wantLogin = true; route(); });
+
   function renderSyncInfo() {
     const on = !!session;
-    $("au-out").hidden = on || !sb; $("au-in").hidden = !on;
-    if (on) $("au-who").textContent = session.user.email || "compte connecté";
+    $("au-in").hidden = !on; $("au-anon").hidden = on || !sb;
+    if (on) {
+      const m = session.user.user_metadata || {}, name = m.full_name || m.name || m.user_name || "";
+      $("au-who").textContent = name && session.user.email ? name + " (" + session.user.email + ")" : name || session.user.email || "compte connecté";
+    }
     $("au-info").textContent = !sb
       ? "La synchro n'est pas disponible (connexion au serveur impossible au démarrage). Tes données restent sur cet appareil."
-      : on ? "Ton carnet est enregistré sur ton compte et sur cet appareil." : "Sans compte, ton carnet reste seulement sur cet appareil.";
+      : on ? "Ton carnet est enregistré sur ton compte et sur cet appareil." : "";
   }
   if (sb) {
     sb.auth.onAuthStateChange((event, s) => {
@@ -144,8 +161,10 @@
       // Hors du rappel : supabase-js déconseille d'appeler ses méthodes depuis onAuthStateChange.
       setTimeout(() => {
         if (s && (!cloud || cloud.userId !== s.user.id)) { cloud = { userId: s.user.id, lastSeen: null, dirty: {} }; markAllDirty(); }
+        if (s) { wantLogin = false; try { localStorage.removeItem(GUEST_KEY); } catch (e) {} }
         if (!s && event === "SIGNED_OUT") { cloud = null; try { localStorage.removeItem(CLOUD_KEY); } catch (e) {} }
-        renderSyncInfo();
+        authReady = true;
+        renderSyncInfo(); route();
         if (s) syncNow(); else idleStatus();
       }, 0);
     });
@@ -160,9 +179,9 @@
     }).catch(() => {});
   }
   document.querySelectorAll(".oauth-btn").forEach((b) => b.addEventListener("click", async () => {
-    b.disabled = true;
+    b.disabled = true; loginMsg("");
     const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: location.origin + location.pathname } });
-    if (error) { b.disabled = false; setMsg("au-msg", "Connexion impossible : " + error.message, true); }
+    if (error) { b.disabled = false; loginMsg("Connexion impossible : " + error.message, true); }
   }));
   let pendingEmail = "";
   $("au-emailForm").addEventListener("submit", async (ev) => {
@@ -172,24 +191,23 @@
     btn.disabled = true;
     const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
     btn.disabled = false;
-    if (error) { setMsg("au-msg", error.status === 429 ? "Trop de demandes : attends quelques minutes avant de redemander un code." : "Envoi impossible : " + error.message, true); return; }
+    if (error) { loginMsg(error.status === 429 ? "Trop de demandes : attends quelques minutes avant de redemander un e-mail." : "Envoi impossible : " + error.message, true); return; }
     pendingEmail = email;
-    $("au-emailForm").hidden = true; $("au-codeForm").hidden = false; $("au-code").value = ""; $("au-code").focus();
-    setMsg("au-msg", "E-mail envoyé à " + email + " : ouvre le lien sur cet appareil, ou saisis le code s'il y en a un. Regarde aussi dans les indésirables.");
+    $("au-emailForm").hidden = true; $("au-codeForm").hidden = false; $("au-code").value = "";
+    loginMsg("E-mail envoyé à " + email + " : ouvre le lien sur cet appareil, ou saisis le code s'il y en a un. Regarde aussi dans les indésirables.");
   });
   $("au-codeForm").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const token = $("au-code").value.replace(/\s/g, "");
     const { error } = await sb.auth.verifyOtp({ email: pendingEmail, token, type: "email" });
-    if (error) { setMsg("au-msg", "Code refusé : il est peut-être expiré ou incomplet. Redemande un code.", true); return; }
-    $("au-codeForm").hidden = true; $("au-emailForm").hidden = false;
-    setMsg("au-msg", "Connecté. Ton carnet se synchronise.");
+    if (error) { loginMsg("Code refusé : il est peut-être expiré ou incomplet. Redemande un e-mail.", true); return; }
+    $("au-codeForm").hidden = true; $("au-emailForm").hidden = false; loginMsg("");
   });
-  $("au-back").addEventListener("click", () => { $("au-codeForm").hidden = true; $("au-emailForm").hidden = false; $("au-msg").textContent = ""; });
+  $("au-back").addEventListener("click", () => { $("au-codeForm").hidden = true; $("au-emailForm").hidden = false; loginMsg(""); });
   $("au-sync").addEventListener("click", syncNow);
   $("au-logout").addEventListener("click", async () => {
     await sb.auth.signOut({ scope: "local" });
-    setMsg("au-msg", "Déconnecté sur cet appareil. Ton carnet local est conservé.");
+    loginMsg("Déconnecté. Ton carnet reste sur cet appareil.");
   });
 
   /* ================= onglets ================= */
@@ -439,7 +457,7 @@
     const games = gamesSorted();
     fillDeckSelects(games); renderGames(games); renderStats(games); renderFocus(games); renderLessons();
   }
-  resetForm(); renderAll(); renderProb(); renderChecks(); renderSyncInfo(); idleStatus();
+  resetForm(); renderAll(); renderProb(); renderChecks(); renderSyncInfo(); idleStatus(); route();
   syncNow();
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
