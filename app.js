@@ -194,7 +194,7 @@
     if (error) { loginMsg(error.status === 429 ? "Trop de demandes : attends quelques minutes avant de redemander un e-mail." : "Envoi impossible : " + error.message, true); return; }
     pendingEmail = email;
     $("au-emailForm").hidden = true; $("au-codeForm").hidden = false; $("au-code").value = "";
-    loginMsg("E-mail envoyé à " + email + " : ouvre le lien sur cet appareil, ou saisis le code s'il y en a un. Regarde aussi dans les indésirables.");
+    loginMsg("E-mail envoyé à " + email + " : saisis le code à 6 chiffres, ou ouvre le bouton de l'e-mail sur cet appareil. Regarde aussi dans les indésirables.");
   });
   $("au-codeForm").addEventListener("submit", async (ev) => {
     ev.preventDefault();
