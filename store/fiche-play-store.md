@@ -57,7 +57,10 @@ Rift Recap est un projet de fan non officiel. Il n'est ni affilié à Riot Games
 
 - Icône 512×512 : `store/play-store-512.png`
 - Bannière 1024×500 : `store/banniere-1024x500.png`
-- Captures d'écran téléphone (2 à 8, format 9:16) : à faire depuis l'app installée (Journal, Statistiques, Compétence, Probabilités).
+- Captures d'écran (6 par format, dans l'ordre 1 → 6, carnet de démonstration) :
+  - Téléphone 1080×1920 : `store/captures/phone-*.png`
+  - Tablette 7 pouces 1200×2134 : `store/captures/tab7-*.png`
+  - Tablette 10 pouces 1600×2844 : `store/captures/tab10-*.png`
 
 ## Sécurité des données (questionnaire)
 
