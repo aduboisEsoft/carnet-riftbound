@@ -1,8 +1,11 @@
 [{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.riftrecap.app",
-        "sha256_cert_fingerprints": ["1A:7E:C2:C3:1F:FB:1E:FA:8C:44:49:5D:06:30:5C:A7:4F:C0:F0:69:9D:F4:C3:80:2A:D2:CA:B6:ED:04:76:4F"]
-      }
-    }]
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.riftrecap.app",
+    "sha256_cert_fingerprints": [
+      "0D:98:73:F1:14:D1:09:F8:7E:F8:51:1B:AE:14:9B:30:45:CE:D9:E5:C1:1D:49:61:35:50:AB:DD:FF:3C:28:82",
+      "1A:7E:C2:C3:1F:FB:1E:FA:8C:44:49:5D:06:30:5C:A7:4F:C0:F0:69:9D:F4:C3:80:2A:D2:CA:B6:ED:04:76:4F"
+    ]
+  }
+}]
