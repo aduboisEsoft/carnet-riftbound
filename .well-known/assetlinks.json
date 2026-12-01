@@ -4,6 +4,7 @@
     "namespace": "android_app",
     "package_name": "com.riftrecap.app",
     "sha256_cert_fingerprints": [
+      "EE:7F:52:4F:5F:74:D2:3A:C7:4F:5A:C5:A2:F3:EB:86:B4:B1:86:B1:93:5C:47:DE:E6:E6:F6:73:5C:7C:AA:D7",
       "0D:98:73:F1:14:D1:09:F8:7E:F8:51:1B:AE:14:9B:30:45:CE:D9:E5:C1:1D:49:61:35:50:AB:DD:FF:3C:28:82",
       "1A:7E:C2:C3:1F:FB:1E:FA:8C:44:49:5D:06:30:5C:A7:4F:C0:F0:69:9D:F4:C3:80:2A:D2:CA:B6:ED:04:76:4F"
     ]
