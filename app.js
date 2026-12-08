@@ -257,42 +257,125 @@
   }
 
   /* ================= journal ================= */
-  let editingId = null;
+  /* Une entrée « games » est soit une partie simple (type absent ou "simple", champs de la partie à plat),
+     soit un BO3 (type "bo3") : champs du match + games[] = ses manches { result, order, score, turn, cause, dead }. */
+  const CAUSES = ["Erreur de jeu", "Mulligan", "Règle mal connue", "Pioche", "Matchup défavorable", "Construction du deck"];
+  const isBo3 = (g) => g.type === "bo3";
+  function matchScore(g) {
+    const r = g.games || [], w = r.filter((m) => m.result === "V").length, l = r.filter((m) => m.result === "D").length;
+    return { w, l, res: w >= 2 ? "V" : l >= 2 ? "D" : "N", label: w + "–" + l };
+  }
+  // Toutes les parties jouées : chaque partie simple et chaque manche de BO3 (avec les infos de son match).
+  function plays(entries, newestFirst) {
+    return entries.flatMap((g) => {
+      if (!isBo3(g)) return [g];
+      const s = matchScore(g);
+      const r = (g.games || []).map((m, i) => Object.assign({}, m, {
+        id: g.id + "#" + (i + 1), type: "bo3", date: g.date, context: g.context, deck: g.deck, opponent: g.opponent,
+        createdAt: g.createdAt, note: i === 0 ? g.note : "", match: s.label, round: i + 1
+      }));
+      return newestFirst ? r.reverse() : r;
+    });
+  }
+
+  let editingId = null, roundSeq = 0;
+  const fmtNow = () => ($("g-fmt-bo3").checked ? "bo3" : "simple");
+  const defaultFmt = () => (["Tournoi", "Boutique"].includes($("g-context").value) ? "bo3" : "simple");
+  // Bloc de saisie d'une partie (ou d'une manche). optional : la manche peut être « pas jouée ».
+  function roundBlock(label, r, optional) {
+    const n = ++roundSeq, b = el("div", "round stack");
+    const opt = (v, t) => '<label><input type="radio" name="r' + n + '-res" value="' + v + '"><span>' + t + "</span></label>";
+    b.innerHTML = (label ? '<div class="round-h">' + label + "</div>" : "") +
+      '<div class="' + (optional ? "stack" : "row2") + '"><div class="stack tight"><span class="hint strong">Résultat</span><div class="seg">' +
+      (optional ? opt("", "Pas jouée") : "") + opt("V", "Victoire") + opt("D", "Défaite") + "</div></div>" +
+      '<div class="stack tight r-detail"><span class="hint strong">J\'ai joué</span><div class="seg">' +
+      '<label><input type="radio" name="r' + n + '-order" value="1er"><span>1er</span></label>' +
+      '<label><input type="radio" name="r' + n + '-order" value="2e"><span>2e</span></label></div></div></div>' +
+      '<div class="row2 r-detail"><label>Score (moi–adv.)<input class="r-score" placeholder="8–5"></label>' +
+      '<label>Tour décisif<input type="number" class="r-turn" min="1" max="30" placeholder="5"></label></div>' +
+      '<label class="r-detail">Cause de la défaite<select class="r-cause"><option value="">—</option>' + CAUSES.map((c) => "<option>" + c + "</option>").join("") + "</select></label>" +
+      '<label class="r-detail">Cartes mortes en main<input class="r-dead" placeholder="Existential Dread, Stare Down"></label>';
+    const res = r.result != null ? r.result : optional ? "" : "V";
+    b.querySelectorAll('input[name="r' + n + '-res"]').forEach((i) => { i.checked = i.value === res; });
+    b.querySelectorAll('input[name="r' + n + '-order"]').forEach((i) => { i.checked = i.value === (r.order === "2e" ? "2e" : "1er"); });
+    b.querySelector(".r-score").value = r.score || ""; b.querySelector(".r-turn").value = r.turn || "";
+    b.querySelector(".r-cause").value = r.cause || ""; b.querySelector(".r-dead").value = r.dead || "";
+    return b;
+  }
+  function readRound(b) {
+    const res = (b.querySelector('input[name$="-res"]:checked') || {}).value || "";
+    const turn = b.querySelector(".r-turn").value;
+    return {
+      result: res, order: (b.querySelector('input[name$="-order"]:checked') || {}).value || "1er",
+      score: b.querySelector(".r-score").value.trim(), turn: turn ? Number(turn) : null,
+      cause: res === "D" ? b.querySelector(".r-cause").value : "", dead: b.querySelector(".r-dead").value.trim()
+    };
+  }
+  // Manches saisies, dans l'ordre, jusqu'à la première « pas jouée ».
+  function readRounds() {
+    const out = [];
+    for (const b of $("g-rounds").children) { if (b.hidden) break; const r = readRound(b); if (!r.result) break; out.push(r); }
+    return out;
+  }
+  function renderRounds(fmt, list) {
+    $("g-fmt-" + fmt).checked = true;
+    const box = $("g-rounds"); box.textContent = "";
+    if (fmt === "bo3") for (let i = 0; i < 3; i++) box.append(roundBlock("Manche " + (i + 1), list[i] || {}, i > 0));
+    else box.append(roundBlock(null, list[0] || {}, false));
+    updateRounds();
+  }
+  function updateRounds() {
+    const blocks = [...$("g-rounds").children], bo3 = fmtNow() === "bo3";
+    if (bo3) {
+      const r = blocks.slice(0, 2).map((b) => readRound(b).result);
+      blocks[2].hidden = !(r.includes("V") && r.includes("D")); // la belle seulement à 1-1
+    }
+    blocks.forEach((b) => {
+      const res = readRound(b).result;
+      b.classList.toggle("unplayed", !res);
+      b.querySelector(".r-cause").disabled = res !== "D";
+    });
+    const sc = $("g-bo3-score");
+    if (bo3) {
+      const s = matchScore({ games: readRounds() });
+      sc.textContent = "Match : " + s.label + (s.res === "V" ? " · gagné" : s.res === "D" ? " · perdu" : " · en cours (ou nul au temps)");
+    }
+    sc.hidden = !bo3;
+    $("g-submit").textContent = editingId ? "Enregistrer les modifications" : bo3 ? "Enregistrer le BO3" : "Enregistrer la partie";
+  }
+  $("g-rounds").addEventListener("change", updateRounds);
+  document.querySelectorAll('input[name="g-fmt"]').forEach((i) => i.addEventListener("change", () => renderRounds(fmtNow(), readRounds())));
+  $("g-context").addEventListener("change", () => { if (!editingId && fmtNow() !== defaultFmt()) renderRounds(defaultFmt(), readRounds()); });
+
   function resetForm() {
     editingId = null;
-    $("g-title").textContent = "Nouvelle partie"; $("g-submit").textContent = "Enregistrer la partie"; $("g-cancel").hidden = true;
+    $("g-title").textContent = "Nouvelle partie"; $("g-cancel").hidden = true;
     $("g-date").value = today();
-    ["g-score", "g-turn", "g-dead", "g-note", "g-opp"].forEach((id) => { $(id).value = ""; });
-    $("g-cause").value = ""; $("g-res-v").checked = true; $("g-order-1").checked = true; $("g-cause").disabled = true;
+    ["g-note", "g-opp"].forEach((id) => { $(id).value = ""; });
     $("g-deck").value = ls.get(DECK_KEY, "");
+    renderRounds(defaultFmt(), []);
   }
   function editGame(g) {
     editingId = g.id;
-    $("g-title").textContent = "Modifier la partie"; $("g-submit").textContent = "Enregistrer les modifications"; $("g-cancel").hidden = false;
+    $("g-title").textContent = isBo3(g) ? "Modifier le BO3" : "Modifier la partie"; $("g-cancel").hidden = false;
     $("g-date").value = g.date || today(); $("g-context").value = g.context || "Entraînement";
-    $("g-deck").value = g.deck || ""; $("g-opp").value = g.opponent || "";
-    $(g.result === "D" ? "g-res-d" : "g-res-v").checked = true; $(g.order === "2e" ? "g-order-2" : "g-order-1").checked = true;
-    $("g-score").value = g.score || ""; $("g-turn").value = g.turn || ""; $("g-cause").value = g.cause || ""; $("g-cause").disabled = g.result !== "D";
-    $("g-dead").value = g.dead || ""; $("g-note").value = g.note || "";
+    $("g-deck").value = g.deck || ""; $("g-opp").value = g.opponent || ""; $("g-note").value = g.note || "";
+    renderRounds(isBo3(g) ? "bo3" : "simple", isBo3(g) ? g.games || [] : [g]);
     $("gameForm").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   $("g-cancel").addEventListener("click", resetForm);
-  document.querySelectorAll('input[name="g-res"]').forEach((r) => r.addEventListener("change", () => { $("g-cause").disabled = $("g-res-v").checked; }));
   $("gameForm").addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const res = document.querySelector('input[name="g-res"]:checked').value;
-    const prev = editingId ? data.games[editingId] : null;
-    const rec = {
-      id: editingId || uid(), createdAt: prev ? prev.createdAt : Date.now(),
+    const prev = editingId ? data.games[editingId] : null, fmt = fmtNow(), rounds = readRounds();
+    if (!rounds.length) { setMsg("g-msg", "Indique le résultat de la première manche.", true); return; }
+    const rec = Object.assign({
+      id: editingId || uid(), createdAt: prev ? prev.createdAt : Date.now(), type: fmt,
       date: $("g-date").value || today(), context: $("g-context").value,
-      deck: $("g-deck").value.trim(), opponent: $("g-opp").value.trim(), result: res,
-      order: document.querySelector('input[name="g-order"]:checked').value,
-      score: $("g-score").value.trim(), turn: $("g-turn").value ? Number($("g-turn").value) : null,
-      cause: res === "D" ? $("g-cause").value : "", dead: $("g-dead").value.trim(), note: $("g-note").value.trim()
-    };
+      deck: $("g-deck").value.trim(), opponent: $("g-opp").value.trim(), note: $("g-note").value.trim()
+    }, fmt === "bo3" ? { games: rounds } : rounds[0]);
     ls.set(DECK_KEY, rec.deck);
     put("games", rec);
-    setMsg("g-msg", editingId ? "Partie modifiée." : "Partie enregistrée.");
+    setMsg("g-msg", editingId ? (fmt === "bo3" ? "BO3 modifié." : "Partie modifiée.") : fmt === "bo3" ? "BO3 enregistré." : "Partie enregistrée.");
     resetForm();
   });
 
@@ -312,15 +395,32 @@
     list.textContent = "";
     if (!rows.length) { list.append(el("div", "empty", "Aucune partie enregistrée. Remplis le formulaire après ta prochaine partie : résultat, matchup et surtout la leçon.")); return; }
     rows.forEach((g) => {
-      const item = el("div", "game");
-      item.append(el("div", "res " + g.result, g.result));
+      const item = el("div", "game"), bo3 = isBo3(g), s = bo3 ? matchScore(g) : null;
+      item.append(bo3 ? el("div", "res " + s.res, s.label) : el("div", "res " + g.result, g.result));
       const body = el("div"); body.style.minWidth = "0";
       body.append(el("div", "title", (g.deck || "?") + " contre " + (g.opponent || "?")));
       const meta = el("div", "meta");
-      [fmtDate(g.date), g.context, "joué " + g.order, g.score && "score " + g.score, g.turn && "tour décisif " + g.turn].filter(Boolean).forEach((t) => meta.append(el("span", "chip", t)));
-      if (g.cause) meta.append(el("span", "chip cause", g.cause));
-      body.append(meta);
-      if (g.dead) body.append(el("p", "note muted", "Cartes mortes : " + g.dead));
+      if (bo3) {
+        [fmtDate(g.date), g.context, "BO3", s.res === "N" && "inachevé"].filter(Boolean).forEach((t) => meta.append(el("span", "chip", t)));
+        body.append(meta);
+        const list = el("div", "rounds");
+        (g.games || []).forEach((m, i) => {
+          const line = el("div", "rline");
+          line.append(el("span", "res mini " + m.result, m.result));
+          const txt = el("div", "meta");
+          ["Manche " + (i + 1), "joué " + m.order, m.score && "score " + m.score, m.turn && "tour décisif " + m.turn].filter(Boolean).forEach((t) => txt.append(el("span", "chip", t)));
+          if (m.cause) txt.append(el("span", "chip cause", m.cause));
+          line.append(txt);
+          list.append(line);
+          if (m.dead) list.append(el("p", "note muted", "Cartes mortes (manche " + (i + 1) + ") : " + m.dead));
+        });
+        body.append(list);
+      } else {
+        [fmtDate(g.date), g.context, "joué " + g.order, g.score && "score " + g.score, g.turn && "tour décisif " + g.turn].filter(Boolean).forEach((t) => meta.append(el("span", "chip", t)));
+        if (g.cause) meta.append(el("span", "chip cause", g.cause));
+        body.append(meta);
+      }
+      if (!bo3 && g.dead) body.append(el("p", "note muted", "Cartes mortes : " + g.dead));
       if (g.note) body.append(el("p", "note", g.note));
       item.append(body);
       const btns = el("div", "btns");
@@ -337,8 +437,12 @@
   function barCell(ratio, cls) { const td = el("td"); const bar = el("div", "bar" + (cls ? " " + cls : "")); const i = el("i"); i.style.width = Math.round(ratio * 100) + "%"; bar.append(i); td.append(bar); return td; }
   function renderStats(games) {
     const f = $("s-deck").value;
-    const rows = games.filter((g) => !f || g.deck === f);
+    const sel = games.filter((g) => !f || g.deck === f), rows = plays(sel, true);
     const n = rows.length, w = rows.filter((g) => g.result === "V").length;
+    const bo3s = sel.filter(isBo3), done = bo3s.map(matchScore).filter((s) => s.res !== "N"), mw = done.filter((s) => s.res === "V").length;
+    $("k-bo3-box").hidden = !bo3s.length;
+    $("k-bo3").textContent = pct(mw, done.length);
+    $("k-bo3-l").textContent = "BO3 gagnés (" + mw + " sur " + done.length + ")";
     $("k-games").textContent = n; $("k-wr").textContent = pct(w, n);
     const last = rows.slice(0, 20); $("k-last").textContent = pct(last.filter((g) => g.result === "V").length, last.length);
     const first = rows.filter((g) => g.order === "1er"), second = rows.filter((g) => g.order === "2e");
@@ -349,14 +453,16 @@
     if (!n) st.append(el("span", "hint", "Aucune partie pour l'instant."));
 
     const by = {};
-    rows.forEach((g) => { const k = g.opponent || "?"; by[k] = by[k] || { n: 0, w: 0 }; by[k].n++; if (g.result === "V") by[k].w++; });
+    const opp = (k) => (by[k] = by[k] || { n: 0, w: 0, mw: 0, ml: 0 });
+    rows.forEach((g) => { const v = opp(g.opponent || "?"); v.n++; if (g.result === "V") v.w++; });
+    bo3s.forEach((g) => { const s = matchScore(g), v = opp(g.opponent || "?"); if (s.res === "V") v.mw++; if (s.res === "D") v.ml++; });
     const tb = $("t-matchups"); tb.textContent = "";
     Object.entries(by).sort((a, b) => b[1].n - a[1].n).forEach(([k, v]) => {
-      const tr = el("tr"); tr.append(el("td", "", k), el("td", "r num", v.n), el("td", "r num", v.w + "–" + (v.n - v.w)), el("td", "r num", pct(v.w, v.n)), barCell(v.w / v.n));
+      const tr = el("tr"); tr.append(el("td", "", k), el("td", "r num", v.n), el("td", "r num", v.w + "–" + (v.n - v.w)), el("td", "r num", pct(v.w, v.n)), el("td", "r num", v.mw + v.ml ? v.mw + "–" + v.ml : "–"), barCell(v.w / v.n));
       if (v.n < 5) tr.style.opacity = "0.7";
       tb.append(tr);
     });
-    if (!n) tableEmpty(tb, "Les matchups apparaîtront avec tes premières parties.", 5);
+    if (!n) tableEmpty(tb, "Les matchups apparaîtront avec tes premières parties.", 6);
 
     const losses = rows.filter((g) => g.result === "D"), causes = {};
     losses.forEach((g) => { const c = g.cause || "Non renseignée"; causes[c] = (causes[c] || 0) + 1; });
@@ -458,9 +564,11 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   $("ex-csv").addEventListener("click", () => {
-    const cols = [["date", "Date"], ["context", "Contexte"], ["deck", "Mon deck"], ["opponent", "Adversaire"], ["result", "Résultat"], ["order", "Ordre"], ["score", "Score"], ["turn", "Tour décisif"], ["cause", "Cause défaite"], ["dead", "Cartes mortes"], ["note", "Leçon"]];
+    const cols = [["date", "Date"], ["context", "Contexte"], [(g) => (g.type === "bo3" ? "BO3" : "Partie simple"), "Type"], ["match", "Match"], ["round", "Manche"],
+      ["deck", "Mon deck"], ["opponent", "Adversaire"], ["result", "Résultat"], ["order", "Ordre"], ["score", "Score"], ["turn", "Tour décisif"], ["cause", "Cause défaite"], ["dead", "Cartes mortes"], ["note", "Leçon"]];
     const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-    const lines = [cols.map((c) => q(c[1])).join(";")].concat(gamesSorted().map((g) => cols.map((c) => q(g[c[0]])).join(";")));
+    const val = (g, k) => (typeof k === "function" ? k(g) : g[k]);
+    const lines = [cols.map((c) => q(c[1])).join(";")].concat(plays(gamesSorted(), false).map((g) => cols.map((c) => q(val(g, c[0]))).join(";")));
     download("rift-recap-" + today() + ".csv", "﻿" + lines.join("\r\n"), "text/csv;charset=utf-8");
   });
   $("ex-json").addEventListener("click", () => download("rift-recap-" + today() + ".json", canon(data), "application/json"));
@@ -479,7 +587,7 @@
   /* ================= rendu ================= */
   function renderAll() {
     const games = gamesSorted();
-    fillDeckSelects(games); renderGames(games); renderStats(games); renderFocus(games); renderLessons();
+    fillDeckSelects(games); renderGames(games); renderStats(games); renderFocus(plays(games, true)); renderLessons();
   }
   resetForm(); renderAll(); renderProb(); renderChecks(); renderSyncInfo(); idleStatus(); route();
   syncNow();

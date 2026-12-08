@@ -85,32 +85,14 @@
         </div>
         <label>Mon deck<input id="g-deck" list="decks" placeholder="Kha'Zix" required></label>
         <label>Légende adverse<input id="g-opp" list="legends" placeholder="Jinx" required></label>
-        <div class="row2">
-          <div class="stack tight"><span class="hint strong">Résultat</span>
-            <div class="seg">
-              <label><input type="radio" name="g-res" id="g-res-v" value="V" checked><span>Victoire</span></label>
-              <label><input type="radio" name="g-res" id="g-res-d" value="D"><span>Défaite</span></label>
-            </div>
-          </div>
-          <div class="stack tight"><span class="hint strong">J'ai joué</span>
-            <div class="seg">
-              <label><input type="radio" name="g-order" id="g-order-1" value="1er" checked><span>1er</span></label>
-              <label><input type="radio" name="g-order" id="g-order-2" value="2e"><span>2e</span></label>
-            </div>
+        <div class="stack tight"><span class="hint strong">Format</span>
+          <div class="seg">
+            <label><input type="radio" name="g-fmt" id="g-fmt-simple" value="simple" checked><span>Partie simple</span></label>
+            <label><input type="radio" name="g-fmt" id="g-fmt-bo3" value="bo3"><span>BO3</span></label>
           </div>
         </div>
-        <div class="row2">
-          <label>Score (moi–adv.)<input id="g-score" placeholder="8–5"></label>
-          <label>Tour décisif<input type="number" id="g-turn" min="1" max="30" placeholder="5"></label>
-        </div>
-        <label>Cause de la défaite
-          <select id="g-cause">
-            <option value="">—</option>
-            <option>Erreur de jeu</option><option>Mulligan</option><option>Règle mal connue</option>
-            <option>Pioche</option><option>Matchup défavorable</option><option>Construction du deck</option>
-          </select>
-        </label>
-        <label>Cartes mortes en main<input id="g-dead" placeholder="Existential Dread, Stare Down"></label>
+        <div class="stack" id="g-rounds"></div>
+        <p class="hint strong" id="g-bo3-score" hidden></p>
         <label>Leçon / ce que je referais autrement<textarea id="g-note" placeholder="Tour 5 : j'aurais dû garder Isolate pour son champion."></textarea></label>
         <div class="actions">
           <button class="btn" type="submit" id="g-submit">Enregistrer la partie</button>
@@ -141,6 +123,7 @@
       <div class="box kpi"><div class="v num" id="k-wr">–</div><div class="l">taux de victoire</div></div>
       <div class="box kpi"><div class="v num" id="k-last">–</div><div class="l">sur les 20 dernières</div></div>
       <div class="box kpi"><div class="v num" id="k-order">–</div><div class="l">1er / 2e joueur</div></div>
+      <div class="box kpi" id="k-bo3-box" hidden><div class="v num" id="k-bo3">–</div><div class="l" id="k-bo3-l">BO3 gagnés</div></div>
     </div>
     <div class="box">
       <h3>Séquence récente</h3>
@@ -151,7 +134,7 @@
       <div class="box">
         <h3>Par matchup</h3>
         <p class="hint gapb">Sous 5 parties, un pourcentage ne dit pas grand-chose.</p>
-        <div class="scroll"><table><thead><tr><th>Adversaire</th><th class="r">Parties</th><th class="r">V–D</th><th class="r">%</th><th></th></tr></thead><tbody id="t-matchups"></tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>Adversaire</th><th class="r">Parties</th><th class="r">V–D</th><th class="r">%</th><th class="r" title="Matchs BO3 terminés gagnés–perdus">BO3</th><th></th></tr></thead><tbody id="t-matchups"></tbody></table></div>
       </div>
       <div class="box">
         <h3>Pourquoi je perds</h3>

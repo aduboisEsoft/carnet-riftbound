@@ -75,6 +75,15 @@ textarea { resize: vertical; min-height: 64px; }
 .game .btns { display: grid; gap: 6px; }
 .res { font: 700 0.95rem var(--f-mono); text-align: center; border-radius: 6px; padding: 6px 0; }
 .res.V { background: var(--win-bg); color: var(--win); } .res.D { background: var(--loss-bg); color: var(--loss); }
+.res.N { background: var(--sunk); color: var(--muted); }
+.res.mini { font-size: 0.75rem; padding: 2px 0; width: 24px; flex: none; }
+.rounds { display: grid; gap: 6px; margin-top: 8px; }
+.rline { display: flex; gap: 8px; align-items: center; }
+.rline .meta { margin: 0; }
+.round { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+#g-rounds > .round:only-child { padding: 0; border: 0; background: none; }
+.round-h { font-weight: 700; font-size: 0.9rem; }
+.round.unplayed .r-detail { display: none; }
 .game .title { font-weight: 600; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .chip { font-size: 0.74rem; padding: 2px 8px; border-radius: 99px; background: var(--sunk); color: var(--muted); white-space: nowrap; }
@@ -82,8 +91,8 @@ textarea { resize: vertical; min-height: 64px; }
 .game .note { margin-top: 6px; font-size: 0.9rem; overflow-wrap: anywhere; }
 .empty { border: 1px dashed var(--line); border-radius: 8px; padding: 22px; text-align: center; color: var(--muted); }
 
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-@media (max-width: 720px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .kpis { grid-template-columns: repeat(2, 1fr); } .kpis > :not([hidden]):nth-last-child(1 of :not([hidden])):nth-child(odd) { grid-column: span 2; } }
 .kpi .v { font: 500 1.8rem var(--f-mono); font-variant-numeric: tabular-nums; }
 .kpi .l { font-size: 0.8rem; color: var(--muted); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
